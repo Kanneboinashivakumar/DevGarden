@@ -229,9 +229,27 @@ The website and the README images use **the same renderer**, so the image on you
 
 ## 🔒 Security and privacy
 
-- DevGarden reads **public** GitHub data only. There is no login and nothing private is stored.
-- Tokens stay on the server, and the Action uses GitHub's short-lived built-in token by default.
-- Every page sends security headers, and the API is rate-limited per visitor.
+**What DevGarden reads**
+- **Public GitHub data only:**
+  - your username, name and avatar
+  - your public repositories (names, languages, stars, releases)
+  - your public contribution counts and pull requests
+- No login, no OAuth and no access to private repositories.
+
+**What it stores**
+- **GitHub Action:** your garden's state (`devgarden/garden.json`) and images live only in **your own repository**. Nothing is sent anywhere else.
+- **Website:** a cached copy of that same public data, used to draw your garden. Caches refresh daily.
+- **In your browser:** only your theme and day/night choice, in local storage.
+- No cookies, no tracking, no analytics. Your data is never sold or shared.
+
+**Removing your data**
+- **Action:** delete the workflow and the `devgarden/` folder from your profile repository.
+- **Hosted website:** open an issue and your cached garden will be deleted.
+
+**Security**
+- Tokens are used on the server only and are never sent to the browser.
+- The Action uses GitHub's short-lived built-in token by default.
+- Pages send security headers, and the API is rate-limited per visitor.
 - Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## 🤝 Contributing
