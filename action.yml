@@ -1,0 +1,61 @@
+name: DevGarden
+description: Grow a pixel-art garden from a GitHub account's public activity, as an animated GIF for a profile README.
+branding:
+  icon: feather
+  color: green
+
+inputs:
+  login:
+    description: Account whose garden to grow.
+    default: ${{ github.repository_owner }}
+  theme:
+    description: classic, cherry, cyber, forest, autumn, or fantasy. Cosmetic only.
+    default: classic
+  night:
+    description: "true for a night garden with lanterns and fireflies."
+    default: "false"
+  scale:
+    description: Export pixels per garden pixel, 1 through 4.
+    default: "2"
+  frames:
+    description: GIF frames at 10 fps, 6 through 48.
+    default: "30"
+  output-dir:
+    description: Folder (relative to the workspace) for garden.gif, garden.png, garden.svg and garden.json.
+    default: devgarden
+  readme-path:
+    description: >
+      README to update. It must contain <!-- devgarden:start --> and <!-- devgarden:end -->,
+      each once on its own line. Empty (default) skips the README.
+    default: ""
+  site:
+    description: Optional DevGarden website URL; the image then links to your public profile there.
+    default: ""
+  token:
+    description: Token for reading public data. Keep the built-in token; it reaches only this repository, for this job.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Grow the garden
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        DG_LOGIN: ${{ inputs.login }}
+        DG_THEME: ${{ inputs.theme }}
+        DG_NIGHT: ${{ inputs.night }}
+        DG_SCALE: ${{ inputs.scale }}
+        DG_FRAMES: ${{ inputs.frames }}
+        DG_OUT: ${{ inputs.output-dir }}
+        DG_README: ${{ inputs.readme-path }}
+        DG_SITE: ${{ inputs.site }}
+      run: |
+        args=("$DG_LOGIN" --out "$DG_OUT" --theme "$DG_THEME" --scale "$DG_SCALE" --frames "$DG_FRAMES")
+        [ "$DG_NIGHT" = "true" ] && args+=(--night)
+        [ -n "$DG_README" ] && args+=(--readme "$DG_README")
+        [ -n "$DG_SITE" ] && args+=(--site "$DG_SITE")
+        node "$GITHUB_ACTION_PATH/dist/devgarden.mjs" "${args[@]}"

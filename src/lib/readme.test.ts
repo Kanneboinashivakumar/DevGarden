@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { END, START, updateReadme } from "./readme";
+
+test("replaces only between markers, keeps CRLF", () => {
+  const out = updateReadme(`# Hi\r\n${START}\r\nold\r\n${END}\r\nbye`, "new");
+  assert.equal(out, `# Hi\r\n${START}\r\nnew\r\n${END}\r\nbye`);
+});
+
+test("refuses missing or duplicated markers", () => {
+  assert.throws(() => updateReadme("no markers", "x"));
+  assert.throws(() => updateReadme(`${START}\n${END}\n${START}\n${END}`, "x"));
+  assert.throws(() => updateReadme(`${END}\n${START}`, "x"));
+});

@@ -1,0 +1,38 @@
+{
+  "name": "devgarden",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Your GitHub activity grows a living pixel-art garden.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsx --test src/lib/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build:action": "esbuild src/cli/devgarden.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/devgarden.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\""
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.3",
+    "gifenc": "^1.0.3",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  },
+  "bin": {
+    "devgarden": "dist/devgarden.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,11 @@
+node_modules
+.next
+.data
+.env*.local
+.env
+next-env.d.ts
+*.tsbuildinfo
+
+# local tooling
+.claude/
+AGENTS.md

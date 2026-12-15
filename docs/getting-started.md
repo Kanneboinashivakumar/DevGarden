@@ -1,0 +1,50 @@
+# Getting started
+
+There are three ways to use DevGarden. Each one works on its own.
+
+## 1. On your profile README (free, uses your own token)
+
+GitHub shows the README of the repository named after you (for example `octocat/octocat`) on your profile page.
+
+1. Copy [`examples/profile-workflow.yml`](../examples/profile-workflow.yml) into that repository as `.github/workflows/devgarden.yml`. It uses `Kanneboinashivakumar/DevGarden@v1`.
+2. Add the markers to its `README.md` where the garden should appear:
+
+   ```markdown
+   <!-- devgarden:start -->
+   <!-- devgarden:end -->
+   ```
+
+3. Open the **Actions** tab, pick **DevGarden** and click **Run workflow**. Your garden then appears without waiting until midnight.
+
+The workflow runs every night just after midnight UTC. It reads your public activity with the workflow's built-in token, which costs nothing and needs no secrets. It writes `devgarden/garden.gif`, `garden.png`, `garden.svg` and `garden.json`, then commits them.
+
+`garden.json` is your garden's memory: peaks, objects and milestones. It is what keeps the garden from ever shrinking, so keep it committed.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `login` | repository owner | Account whose garden to grow |
+| `theme` | `classic` | `classic`, `cherry`, `cyber`, `forest`, `autumn`, `fantasy` |
+| `night` | `false` | Night garden with lanterns and fireflies |
+| `scale` | `2` | Pixels per garden pixel, 1–4. Use 1 if the GIF is heavy on phones. |
+| `frames` | `30` | GIF length at 10 fps, 6–48 |
+| `output-dir` | `devgarden` | Where images and `garden.json` go |
+| `readme-path` | _(empty)_ | README to update between the markers; empty skips it |
+| `site` | _(empty)_ | DevGarden website URL; the image then links to your profile there |
+| `token` | built-in token | Keep the default |
+
+The README check is strict: each marker must appear **exactly once, on its own line**. If they don't, the step fails and the README is left untouched. CRLF files stay CRLF.
+
+GitHub pauses scheduled workflows in repositories with no activity for 60 days. The daily commit of the garden usually keeps the workflow alive. If it does get paused, re-enable it from the Actions tab.
+
+## 2. Command line
+
+Requires Node.js 22 or newer.
+
+```bash
+npm run build:action                      # builds dist/devgarden.mjs
+GITHUB_TOKEN=$(gh auth token) node dist/devgarden.mjs <login> --out devgarden --theme cherry --readme README.md
+```
+
+## 3. The website
+
+Run `npm run dev` and open `/g/<login>` for the interactive garden: pan, zoom, name tags, and click any object to see why it grew. Public profiles live at `/u/<login>`. See the main README for deployment.

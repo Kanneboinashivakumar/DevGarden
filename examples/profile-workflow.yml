@@ -1,0 +1,31 @@
+# Copy into your profile repository (github.com/<you>/<you>) as .github/workflows/devgarden.yml
+name: DevGarden
+
+on:
+  schedule:
+    - cron: "17 0 * * *" # daily, just after midnight UTC
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/devgarden.yml]
+
+permissions:
+  contents: write
+
+concurrency: devgarden
+
+jobs:
+  grow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Kanneboinashivakumar/DevGarden@v1
+        with:
+          theme: classic
+          readme-path: README.md
+      - name: Commit the garden if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add devgarden README.md
+          git diff --cached --quiet || git commit -m "devgarden: grow $(date -u +%F)"
+          git push

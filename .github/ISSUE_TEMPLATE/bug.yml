@@ -1,0 +1,13 @@
+name: Bug report
+description: Something in the garden looks or behaves wrong
+labels: [bug]
+body:
+  - type: input
+    attributes: { label: GitHub username (if public), description: "Helps reproduce the garden" }
+  - type: textarea
+    attributes: { label: What happened, description: "Screenshots welcome" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What you expected }
+  - type: dropdown
+    attributes: { label: Where, options: [Website, GitHub Action, CLI] }
