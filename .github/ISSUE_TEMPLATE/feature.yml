@@ -3,7 +3,11 @@ description: A new plant, creature, structure or feature
 labels: [enhancement]
 body:
   - type: textarea
-    attributes: { label: The idea }
-    validations: { required: true }
+    attributes:
+      label: The idea
+    validations:
+      required: true
   - type: textarea
-    attributes: { label: Which GitHub activity should grow it?, description: "Every object needs a real, explainable trigger" }
+    attributes:
+      label: "Which GitHub activity should grow it?"
+      description: "Every object needs a real, explainable trigger"

@@ -10,5 +10,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build:action && git diff --exit-code dist/ || (echo "dist/ is stale: run npm run build:action and commit" && exit 1)
+      - name: Action bundle is up to date
+        run: |
+          npm run build:action
+          git diff --exit-code dist/ || { echo "::error::dist/ is stale - run 'npm run build:action' and commit it"; exit 1; }
       - run: npm run build
