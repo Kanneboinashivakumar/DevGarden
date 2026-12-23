@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-23)
 
 - **Explore activity:** dated public records, period comparison, recorded timeline, next targets and editable drafts. Works without AI.
 - **Optional local AI** through Ollama, off by default: themes for a period and questions in plain language. Code does all counting, linking and wording. The model only groups records, copies phrases from titles and picks a lookup.
