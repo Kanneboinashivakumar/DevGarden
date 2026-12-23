@@ -1,11 +1,14 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -15,3 +18,25 @@ jobs:
           npm run build:action
           git diff --exit-code dist/ || { echo "::error::dist/ is stale - run 'npm run build:action' and commit it"; exit 1; }
       - run: npm run build
+
+  # Runs the Action from this exact commit, never a release tag, the way a profile repository would.
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, path: action }
+      - name: Make a stand-in profile README
+        run: printf '# Hi\n\n<!-- devgarden:start -->\n<!-- devgarden:end -->\n\nbye\n' > README.md
+      - uses: ./action
+        with: { login: octocat, readme-path: README.md }
+      - name: Check the result and remember it
+        run: |
+          grep -q '<img src="devgarden/garden.gif"' README.md
+          [ "$(head -n 1 README.md)" = "# Hi" ] && [ "$(tail -n 1 README.md)" = "bye" ]
+          [ "$(ls devgarden | tr '\n' ' ')" = "garden.gif garden.json garden.png garden.svg " ]
+          sha256sum README.md devgarden/* | tee first.txt
+      - uses: ./action
+        with: { login: octocat, readme-path: README.md }
+      - name: A second run changes nothing
+        run: sha256sum --check first.txt

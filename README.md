@@ -122,35 +122,29 @@ If you have motion sensitivity, DevGarden respects your system's *reduce motion*
 
 All growth rules live in one readable file: [`src/lib/progression.ts`](src/lib/progression.ts).
 
+## 🔎 Explore activity
+
+Choose **Explore activity** in any garden, or on any tree, to see what changed in a period and open the public records behind it.
+
+<img src="docs/activity.jpg" width="720" alt="The Explore activity panel: records grouped under Accessibility and Parser, with phrases from the titles, counts and links to the evidence" />
+
+<sub>Sample data, with the optional local model on.</sub>
+
+- **Journal:** counts for the period, compared with the one before
+- **Ask:** questions such as "Which projects did those merges belong to?"
+- **Timeline:** growth DevGarden actually recorded, never reconstructed
+- **Planner:** the closest next targets from the growth rules
+- **Export:** an editable update, profile line or resume bullets
+
+Everything is counted by code and works **with no AI**. If you like, a local model on your own computer can group records into themes and understand typed questions. It is off by default and needs no account or key. The model picks groups and copies phrases from titles; code writes every sentence, number and link. Setup, hardware needs and limits are in [docs/AI.md](docs/AI.md), and measured results are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
 ## 🚀 Add it to your GitHub profile (free)
 
 DevGarden runs as a **GitHub Action** in your own profile repository. It uses the free built-in token, so you need no server, no API key and no payment.
 
-**1.** In your profile repository (the one named after you, such as `octocat/octocat`), create `.github/workflows/devgarden.yml`:
+**1.** In your profile repository (the one named after you, such as `octocat/octocat`), create `.github/workflows/devgarden.yml` and paste in [`examples/profile-workflow.yml`](examples/profile-workflow.yml).
 
-```yaml
-name: DevGarden
-on:
-  schedule: [{ cron: "17 0 * * *" }]   # every night
-  workflow_dispatch:
-permissions:
-  contents: write
-jobs:
-  grow:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Kanneboinashivakumar/DevGarden@v1
-        with:
-          theme: classic          # classic, cherry, cyber, forest, autumn, fantasy
-          readme-path: README.md
-      - run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add devgarden README.md
-          git diff --cached --quiet || git commit -m "devgarden: grow $(date -u +%F)"
-          git push
-```
+It has two jobs. One draws the garden and can only read your repository. The other checks the result and commits it, and never runs DevGarden's code.
 
 **2.** Add these two lines to your profile `README.md` where you want the garden:
 
@@ -202,10 +196,11 @@ You don't need a database. Gardens are rebuilt from GitHub and cached, and the G
 ### Scripts
 
 ```bash
-npm test              # 17 tests: growth engine, layout, images, security
+npm test              # growth engine, layout, images, evidence rules, API limits
 npm run typecheck     # strict TypeScript
 npm run build         # production build
 npm run build:action  # rebuild dist/devgarden.mjs (the GitHub Action)
+npm run eval -- <model>  # measure a local model (see docs/EVALUATION.md)
 ```
 
 ## 🏗️ How it's built
@@ -233,7 +228,8 @@ The website and the README images use **the same renderer**, so the image on you
 - **Public GitHub data only:**
   - your username, name and avatar
   - your public repositories (names, languages, stars, releases)
-  - your public contribution counts and pull requests
+  - your public pull requests and commit titles
+  - your contribution graph, which includes private counts if you chose to show them on GitHub
 - No login, no OAuth and no access to private repositories.
 
 **What it stores**
@@ -241,6 +237,7 @@ The website and the README images use **the same renderer**, so the image on you
 - **Website:** a cached copy of that same public data, used to draw your garden. Caches refresh daily.
 - **In your browser:** only your theme and day/night choice, in local storage.
 - No cookies, no tracking, no analytics. Your data is never sold or shared.
+- Details, including questions and local AI: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 **Removing your data**
 - **Action:** delete the workflow and the `devgarden/` folder from your profile repository.

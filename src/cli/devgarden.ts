@@ -6,7 +6,7 @@ import path from "node:path";
 import { THEMES } from "../lib/biomes";
 import { fetchGitHubActivity, GitHubError, USERNAME_RE } from "../lib/github";
 import { gardenGIF, gardenPNG, gardenSVG } from "../lib/image";
-import { buildRecord } from "../lib/service";
+import { buildRecord, sameGarden } from "../lib/service";
 import { updateReadme } from "../lib/readme";
 import type { GardenRecord } from "../lib/store";
 
@@ -53,7 +53,7 @@ async function main() {
     writeFile(path.join(out, "garden.gif"), gardenGIF(rec, { ...opts, frames: Number(o.frames ?? 30) })),
     writeFile(path.join(out, "garden.png"), gardenPNG(rec, opts)),
     writeFile(path.join(out, "garden.svg"), gardenSVG(rec, opts)),
-    writeFile(statePath, JSON.stringify(rec)),
+    ...(prev && sameGarden(prev, rec) ? [] : [writeFile(statePath, JSON.stringify(rec))]),
   ]);
 
   const p = rec.progression;

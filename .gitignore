@@ -9,3 +9,6 @@ next-env.d.ts
 # local tooling
 .claude/
 AGENTS.md
+
+# working notes, not part of the project
+DevGarden-Handoff/

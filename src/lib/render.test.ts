@@ -7,7 +7,8 @@ import { USERNAME_RE } from "./github";
 import { gardenGIF, gardenPNG, gardenSVG } from "./image";
 import { computeProgression } from "./progression";
 import { allow } from "./ratelimit";
-import { buildRecord } from "./service";
+import { buildRecord, sameGarden } from "./service";
+import type { GardenRecord } from "./store";
 
 const record = (tier: number, login = "demo-gardener") => buildRecord(login, demoActivity(tier), null);
 
@@ -67,4 +68,22 @@ test("records keep history and never shrink across syncs", () => {
   assert.equal(second.createdAt, first.createdAt);
   assert.ok(second.progression.level >= first.progression.level);
   assert.equal(second.snapshots.length, 1, "one snapshot per day (idempotent)");
+});
+
+test("quiet days leave the garden file alone; real changes don't", (t) => {
+  const run = (day: string, prev: GardenRecord | null, change: (a: ReturnType<typeof demoActivity>) => void = () => {}) => {
+    t.mock.timers.setTime(Date.parse(`${day}T00:17:00Z`));
+    const a = demoActivity(2);
+    Object.assign(a, { fetchedAt: `${day}T00:17:00Z` });
+    a.totals.lastActiveDate = "2026-12-10";
+    change(a);
+    return buildRecord("someone", a, prev);
+  };
+  t.mock.timers.enable({ apis: ["Date"] });
+  const first = run("2026-12-20", null);
+  assert.ok(sameGarden(first, run("2026-12-20", first)), "same day");
+  assert.ok(sameGarden(first, run("2026-12-21", first)), "next day");
+  assert.ok(sameGarden(JSON.parse(JSON.stringify(first)), run("2026-12-27", first)), "read back from disk a week later");
+  assert.equal(sameGarden(first, run("2026-12-21", first, (a) => { a.totals.mergedPRs! += 1; })), false, "a new merge");
+  assert.equal(sameGarden(first, run("2026-12-21", first, (a) => { a.totals.lastActiveDate = "2026-12-20"; })), false, "the mood changed");
 });

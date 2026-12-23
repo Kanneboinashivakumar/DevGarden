@@ -1,6 +1,8 @@
 // 1. GitHub data collection + 2. activity normalization.
 // Server-only: reads GITHUB_TOKEN. Every metric is either measured or `null` (unavailable) — never guessed.
 
+import type { RawEvent, RawSource, Sources } from "./insights/evidence";
+
 export interface RepoSummary {
   name: string;
   url: string;
@@ -86,8 +88,17 @@ function headers(): HeadersInit {
   return h;
 }
 
-async function gh(path: string): Promise<Response> {
-  const res = await fetch(`${API}${path}`, { headers: headers(), cache: "no-store" });
+/** Every GitHub request has a deadline, and a failed connection is an ordinary GitHubError, so callers can fall back to saved data. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(15_000) });
+  } catch {
+    throw new GitHubError("GitHub didn't respond. Try again shortly.", 504);
+  }
+}
+
+async function gh(path: string, signal?: AbortSignal): Promise<Response> {
+  const res = await send(`${API}${path}`, { headers: headers(), cache: "no-store", signal });
   if (res.status === 403 || res.status === 429) {
     const remaining = res.headers.get("x-ratelimit-remaining");
     const reset = res.headers.get("x-ratelimit-reset");
@@ -103,8 +114,8 @@ async function gh(path: string): Promise<Response> {
   return res;
 }
 
-async function ghJson<T>(path: string): Promise<T> {
-  const res = await gh(path);
+async function ghJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await gh(path, signal);
   if (!res.ok) throw new GitHubError(`GitHub request failed (${res.status}) for ${path}`, res.status);
   return res.json() as Promise<T>;
 }
@@ -171,7 +182,7 @@ export function streaks(days: { date: string; count: number }[]): {
 
 async function calendarFromGraphQL(login: string) {
   const query = `query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`;
-  const res = await fetch(`${API}/graphql`, {
+  const res = await send(`${API}/graphql`, {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables: { login } }),
@@ -188,7 +199,7 @@ async function calendarFromGraphQL(login: string) {
 
 /** The public contribution graph (same data as your profile page). No token needed. */
 async function calendarFromProfile(login: string) {
-  const res = await fetch(`https://github.com/users/${login}/contributions`, { headers: { "User-Agent": "DevGarden" }, cache: "no-store" });
+  const res = await send(`https://github.com/users/${login}/contributions`, { headers: { "User-Agent": "DevGarden" }, cache: "no-store" });
   if (!res.ok) throw new GitHubError("contributions page", res.status);
   return parseContributionsHTML(await res.text());
 }
@@ -211,7 +222,7 @@ async function commitsFromGraphQL(login: string, createdAt: string) {
   const parts = [];
   for (let y = first; y <= now; y++)
     parts.push(`y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") { totalCommitContributions }`);
-  const res = await fetch(`${API}/graphql`, {
+  const res = await send(`${API}/graphql`, {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
     body: JSON.stringify({ query: `query($login:String!){user(login:$login){${parts.join(" ")}}}`, variables: { login } }),
@@ -360,4 +371,43 @@ export async function fetchGitHubActivity(username: string): Promise<GitHubActiv
     },
     coverage: { calendar, releasesCheckedRepos: checkedReleases.length, authenticated, notes },
   };
+}
+
+// ---------- dated public events for insights ----------
+const EVENT_PAGES = 3; // 300 per metric; beyond that coverage is reported as partial
+
+async function searchAll<T>(kind: "issues" | "commits" | "repositories", q: string, map: (item: T) => RawEvent): Promise<RawSource | null> {
+  const events: RawEvent[] = [];
+  let total = Infinity, incomplete = false;
+  try {
+    for (let page = 1; page <= EVENT_PAGES && events.length < total; page++) {
+      const r = await ghJson<{ total_count: number; incomplete_results: boolean; items: T[] }>(
+        `/search/${kind}?q=${encodeURIComponent(q)}&per_page=100&page=${page}`, AbortSignal.timeout(10_000));
+      total = r.total_count;
+      incomplete ||= r.incomplete_results;
+      events.push(...r.items.map(map));
+      if (!r.items.length) break;
+    }
+  } catch {
+    return events.length ? { complete: false, events } : null; // page gap or rate limit: never pretend it's the whole picture
+  }
+  return { complete: !incomplete && events.length >= total, events };
+}
+
+/** Public merged PRs, own-repo commits and new repositories with their real timestamps. Three search requests per window. */
+export async function fetchWindowEvents(login: string, start: string, end: string): Promise<Sources> {
+  if (!USERNAME_RE.test(login)) throw new GitHubError("That is not a valid GitHub username.", 400);
+  const range = `${start}T00:00:00Z..${end}T00:00:00Z`; // inclusive on GitHub's side; the exclusive end is enforced in evidence.ts
+  const [mergedPRs, commits, reposCreated] = await Promise.all([
+    searchAll<{ id: number; title: string; html_url: string; repository_url: string; user: { login: string } | null; pull_request?: { merged_at: string | null } }>(
+      "issues", `author:${login} type:pr is:merged is:public merged:${range}`,
+      (i) => ({ id: `pr:${i.id}`, author: i.user?.login ?? "", public: true, at: i.pull_request?.merged_at ?? null, title: i.title, repo: i.repository_url.replace(`${API}/repos/`, ""), url: i.html_url })),
+    searchAll<{ sha: string; html_url: string; commit: { message: string; author: { date: string } }; author: { login: string } | null; repository: { full_name: string; private: boolean } }>(
+      "commits", `author:${login} user:${login} is:public author-date:${range}`,
+      (i) => ({ id: `commit:${i.sha}`, author: i.author?.login ?? "", public: !i.repository.private, at: i.commit.author.date, title: i.commit.message, repo: i.repository.full_name, url: i.html_url })),
+    searchAll<{ id: number; full_name: string; description: string | null; html_url: string; private: boolean; created_at: string; owner: { login: string } }>(
+      "repositories", `user:${login} is:public created:${range}`,
+      (i) => ({ id: `repo:${i.id}`, author: i.owner.login, public: !i.private, at: i.created_at, title: i.description ?? i.full_name, repo: i.full_name, url: i.html_url })),
+  ]);
+  return { observedAt: new Date().toISOString(), sources: { mergedPRs, commits, reposCreated } };
 }

@@ -229,7 +229,7 @@ export function metricsOf(a: GitHubActivity): Record<MetricKey, number | null> {
 export const MAX_SECTIONS = 12;
 
 /** Explicit, explainable per-repository tree stage. */
-export function repoTreeStage(r: RepoSummary): { stage: number; reasons: string[] } {
+export function repoTreeStage(r: RepoSummary): { stage: number; reasons: string[]; unmet: string[] } {
   const rel = r.releases ?? 0;
   const checks: [boolean, string][] = [
     [r.sizeKb >= 50, "has real code (50 KB+)"],
@@ -242,6 +242,7 @@ export function repoTreeStage(r: RepoSummary): { stage: number; reasons: string[
   return {
     stage: 1 + met.length,
     reasons: [`Planted when you created ${r.name} (${r.createdAt.slice(0, 10)}).`, ...met.map(([, why]) => `Grew because it ${why}.`)],
+    unmet: checks.filter(([ok]) => !ok).map(([, why]) => why),
   };
 }
 

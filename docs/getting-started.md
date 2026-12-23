@@ -16,7 +16,9 @@ GitHub shows the README of the repository named after you (for example `octocat/
 
 3. Open the **Actions** tab, pick **DevGarden** and click **Run workflow**. Your garden then appears without waiting until midnight.
 
-The workflow runs every night just after midnight UTC. It reads your public activity with the workflow's built-in token, which costs nothing and needs no secrets. It writes `devgarden/garden.gif`, `garden.png`, `garden.svg` and `garden.json`, then commits them.
+The workflow runs every night just after midnight UTC. It reads your public activity with the workflow's built-in token, which costs nothing and needs no secrets. It writes `devgarden/garden.gif`, `garden.png`, `garden.svg` and `garden.json`, then a second job checks those files and commits them if anything changed.
+
+The first job can only read your repository. Only the second can write, and it refuses unexpected files, unsafe content or any README change outside the markers. If you push something at the same moment, it adds its commit on top. If a run fails, nothing is committed and the next run starts fresh. If you change `output-dir` or `readme-path`, change the paths in both jobs. Workflows copied from an earlier version keep working.
 
 `garden.json` is your garden's memory: peaks, objects and milestones. It is what keeps the garden from ever shrinking, so keep it committed.
 
@@ -34,7 +36,7 @@ The workflow runs every night just after midnight UTC. It reads your public acti
 
 The README check is strict: each marker must appear **exactly once, on its own line**. If they don't, the step fails and the README is left untouched. CRLF files stay CRLF.
 
-GitHub pauses scheduled workflows in repositories with no activity for 60 days. The daily commit of the garden usually keeps the workflow alive. If it does get paused, re-enable it from the Actions tab.
+GitHub pauses scheduled workflows in repositories with no activity for 60 days. Days when your garden looks the same add no commit, and no snapshot is recorded for them, so a long quiet stretch can pause it. If that happens, re-enable it from the Actions tab.
 
 ## 2. Command line
 
@@ -47,4 +49,4 @@ GITHUB_TOKEN=$(gh auth token) node dist/devgarden.mjs <login> --out devgarden --
 
 ## 3. The website
 
-Run `npm run dev` and open `/g/<login>` for the interactive garden: pan, zoom, name tags, and click any object to see why it grew. Public profiles live at `/u/<login>`. See the main README for deployment.
+Run `npm run dev` and open `/g/<login>` for the interactive garden: pan, zoom, name tags, and click any object to see why it grew. **Explore activity** shows what changed in a period, with links to the public records; it needs no AI, and a [local model is optional](AI.md). Public profiles live at `/u/<login>`. See the main README for deployment.

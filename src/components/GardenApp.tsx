@@ -10,6 +10,7 @@ import GardenCanvas, { type CameraApi } from "./GardenCanvas";
 import { useDayNight } from "./useDayNight";
 
 const Garden3D = dynamic(() => import("./Garden3D"), { ssr: false });
+const GardenInsights = dynamic(() => import("./GardenInsights"), { ssr: false, loading: () => <p role="status">Loading…</p> });
 
 export interface GardenData {
   activity: GitHubActivity;
@@ -20,9 +21,10 @@ export interface GardenData {
   stale?: string;
 }
 
-type Panel = "garden" | "stats" | "achievements" | "customize" | "share";
+type Panel = "garden" | "insights" | "stats" | "achievements" | "customize" | "share";
 const NAV: { id: Panel; label: string; ic: string }[] = [
   { id: "garden", label: "Garden", ic: "🌳" },
+  { id: "insights", label: "Explore activity", ic: "🔎" },
   { id: "stats", label: "Stats", ic: "📊" },
   { id: "achievements", label: "Achievements", ic: "🏆" },
   { id: "customize", label: "Customize", ic: "🎨" },
@@ -44,6 +46,17 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
   const [copied, setCopied] = useState("");
   const api = useRef<CameraApi | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const [about, setAbout] = useState<GardenObject | null>(null); // object the insights panel was opened from
+  const lastPanel = useRef<Panel>("garden");
+
+  // Move focus into an opened panel, and back to its button when it closes.
+  useEffect(() => {
+    const from = lastPanel.current;
+    lastPanel.current = panel;
+    if (from === panel) return;
+    if (panel !== "garden") root.current?.querySelector<HTMLElement>(".drawer header button")?.focus();
+    else root.current?.querySelector<HTMLElement>(`[data-panel="${from}"]`)?.focus();
+  }, [panel]);
 
   useEffect(() => {
     setThemeId(localStorage.getItem("devgarden-theme") ?? "classic");
@@ -137,7 +150,7 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
 
       <nav className="panel sidenav" aria-label="Garden sections" style={{ display: panel === "garden" ? undefined : "none" }}>
         {NAV.map((n) => (
-          <button key={n.id} aria-current={panel === n.id} onClick={() => setPanel(n.id)}>
+          <button key={n.id} data-panel={n.id} aria-label={n.label} aria-current={panel === n.id} onClick={() => { if (n.id === "insights") setAbout(null); setPanel(n.id); }}>
             <span className="ic" aria-hidden>{n.ic}</span>{n.label}
           </button>
         ))}
@@ -146,7 +159,8 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
       <AnimatePresence>
         {panel !== "garden" && (
           <motion.aside
-            key={panel} className="panel drawer" aria-label={panel}
+            key={panel} className={`panel drawer ${panel === "insights" ? "wide" : ""}`} aria-label={NAV.find((n) => n.id === panel)!.label}
+            onKeyDown={(e) => e.key === "Escape" && setPanel("garden")}
             initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}
           >
             <header>
@@ -154,6 +168,7 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
               <button className="icon-btn" onClick={() => setPanel("garden")} aria-label="Close panel">✕</button>
             </header>
             <div className="scroll">
+              {panel === "insights" && <GardenInsights key={login} login={data.isDemo ? "~demo" : login} objectId={about?.id} objectLabel={about?.label} onClearObject={() => setAbout(null)} />}
               {panel === "stats" && <StatsPanel data={data} onPick={select} />}
               {panel === "achievements" && (
                 <>
@@ -211,7 +226,7 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
             key={selected.id} className="panel inspector" aria-live="polite"
             initial={{ opacity: 0, x: 30, scale: 0.97 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: 30 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}
           >
-            <Inspector o={selected} onClose={() => setSelected(null)} login={login} />
+            <Inspector o={selected} onClose={() => setSelected(null)} login={login} onExplore={() => { setAbout(selected); setPanel("insights"); if (matchMedia("(max-width: 860px)").matches) setSelected(null); }} />
           </motion.aside>
         )}
       </AnimatePresence>
@@ -233,7 +248,7 @@ export default function GardenApp({ data, onRefresh, refreshing }: { data: Garde
   );
 }
 
-function Inspector({ o, onClose, login }: { o: GardenObject; onClose: () => void; login: string }) {
+function Inspector({ o, onClose, login, onExplore }: { o: GardenObject; onClose: () => void; login: string; onExplore: () => void }) {
   const rule = o.kind === "repoTree" ? null : OBJECT_RULES[o.kind as keyof typeof OBJECT_RULES];
   return (
     <>
@@ -256,6 +271,7 @@ function Inspector({ o, onClose, login }: { o: GardenObject; onClose: () => void
       )}
       {o.stage === 6 && <p className="chip gold">✨ Fully grown</p>}
       {o.legacy && <p className="muted" style={{ fontSize: 13 }}>Legacy object: kept from an earlier sync.</p>}
+      <p><button className="btn small" onClick={onExplore}>Explore activity</button></p>
       {o.ref && o.kind !== "bench" && login !== "demo-gardener" && <a href={`https://github.com/${login}/${o.ref}`} target="_blank" rel="noreferrer">View repository ↗</a>}
       {o.ref && o.kind === "bench" && <a href={`https://github.com/${o.ref}`} target="_blank" rel="noreferrer">View {o.ref} ↗</a>}
     </>

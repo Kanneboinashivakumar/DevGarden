@@ -8,24 +8,91 @@ on:
   push:
     paths: [.github/workflows/devgarden.yml]
 
-permissions:
-  contents: write
+permissions: {} # each job asks only for what it needs
 
 concurrency: devgarden
 
 jobs:
-  grow:
+  # Draws the garden. Can read this repository but cannot change it.
+  render:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # v1 follows compatible releases. For a fixed version, use a full commit SHA from the releases page.
       - uses: Kanneboinashivakumar/DevGarden@v1
         with:
           theme: classic
           readme-path: README.md
-      - name: Commit the garden if it changed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: garden
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            README.md
+            devgarden/garden.gif
+            devgarden/garden.png
+            devgarden/garden.svg
+            devgarden/garden.json
+
+  # Commits the result. Has write access but never runs DevGarden or anything it produced.
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: garden
+          path: ${{ runner.temp }}/garden
+      - name: Check the files, then commit only if something changed
+        shell: bash
+        env:
+          SRC: ${{ runner.temp }}/garden
         run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          files="README.md devgarden/garden.gif devgarden/garden.json devgarden/garden.png devgarden/garden.svg"
+
+          # Exactly the expected files: real files, sensible sizes, right types, and never written through a link.
+          [ -z "$(find "$SRC" ! -type f ! -type d)" ] || fail "unexpected file type"
+          [ "$(cd "$SRC" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' ')" = "$files " ] || fail "unexpected files"
+          [ -z "$(find "$SRC" -type f -size +20480k)" ] || fail "a file is larger than 20 MB"
+          for f in devgarden $files; do [ ! -L "$f" ] || fail "$f is a link"; done
+          [ "$(head -c 4 "$SRC/devgarden/garden.gif")" = "GIF8" ] || fail "garden.gif is not a GIF"
+          [ "$(head -c 4 "$SRC/devgarden/garden.png" | tail -c 3)" = "PNG" ] || fail "garden.png is not a PNG"
+          [ "$(head -c 5 "$SRC/devgarden/garden.svg")" = "<svg " ] || fail "garden.svg is not an SVG"
+          if grep -qiE '<(script|foreignObject|iframe|a)[ />]|javascript:|[[:space:]]on[a-z]+=|href="[^d#]' "$SRC/devgarden/garden.svg"; then fail "garden.svg contains active content"; fi
+          node -e 'const g = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(typeof g.username === "string" && g.progression?.objects ? 0 : 1)' "$SRC/devgarden/garden.json" 2> /dev/null || fail "garden.json is not a garden"
+
+          # README: one pair of markers, every byte outside them unchanged, and only the garden inside.
+          start='^[[:space:]]*<!-- devgarden:start -->[[:space:]]*$'
+          end='^[[:space:]]*<!-- devgarden:end -->[[:space:]]*$'
+          for r in README.md "$SRC/README.md"; do
+            [ "$(grep -cE "$start" "$r")" = 1 ] && [ "$(grep -cE "$end" "$r")" = 1 ] || fail "README needs one start marker and one end marker"
+            [ "$(grep -nE "$start" "$r" | cut -d: -f1)" -lt "$(grep -nE "$end" "$r" | cut -d: -f1)" ] || fail "README markers are in the wrong order"
+          done
+          outside() { sed -E "/$start/,/$end/d" "$1"; }
+          cmp -s <(outside README.md) <(outside "$SRC/README.md") || fail "README changed outside the DevGarden markers"
+          if sed -nE "/$start/,/$end/p" "$SRC/README.md" | sed '1d;$d' | tr -d '\r' \
+            | grep -vE '^((<a href="https://[^"<> ]+">)?<img src="devgarden/garden\.gif" width="100%" alt="[^"<>]*" />(</a>)?|<sub>[^<>]*</sub>|)$' | grep -q .; then
+            fail "unexpected content between the README markers"
+          fi
+
+          mkdir -p devgarden
+          for f in $files; do cp "$SRC/$f" "$f"; done
+          git add -- $files
+          if git diff --cached --quiet; then echo "No change today."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add devgarden README.md
-          git diff --cached --quiet || git commit -m "devgarden: grow $(date -u +%F)"
-          git push
+          git commit -m "devgarden: grow $(date -u +%F)"
+          # If you pushed something else meanwhile, replay this one commit on top. On a real conflict nothing is pushed and the next run starts fresh.
+          git push || { git pull --rebase && git push; }

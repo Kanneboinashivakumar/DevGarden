@@ -9,7 +9,8 @@
     "start": "next start",
     "test": "tsx --test src/lib/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build:action": "esbuild src/cli/devgarden.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/devgarden.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\""
+    "build:action": "esbuild src/cli/devgarden.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/devgarden.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "eval": "tsx eval/run.ts"
   },
   "dependencies": {
     "framer-motion": "^15.0.3",

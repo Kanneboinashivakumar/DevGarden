@@ -940,8 +940,15 @@ function headers() {
   if (process.env.GITHUB_TOKEN) h.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   return h;
 }
-async function gh(path3) {
-  const res = await fetch(`${API}${path3}`, { headers: headers(), cache: "no-store" });
+async function send(url, init) {
+  try {
+    return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(15e3) });
+  } catch {
+    throw new GitHubError("GitHub didn't respond. Try again shortly.", 504);
+  }
+}
+async function gh(path3, signal) {
+  const res = await send(`${API}${path3}`, { headers: headers(), cache: "no-store", signal });
   if (res.status === 403 || res.status === 429) {
     const remaining = res.headers.get("x-ratelimit-remaining");
     const reset = res.headers.get("x-ratelimit-reset");
@@ -955,8 +962,8 @@ async function gh(path3) {
   }
   return res;
 }
-async function ghJson(path3) {
-  const res = await gh(path3);
+async function ghJson(path3, signal) {
+  const res = await gh(path3, signal);
   if (!res.ok) throw new GitHubError(`GitHub request failed (${res.status}) for ${path3}`, res.status);
   return res.json();
 }
@@ -1010,7 +1017,7 @@ function streaks(days) {
 }
 async function calendarFromGraphQL(login) {
   const query = `query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}`;
-  const res = await fetch(`${API}/graphql`, {
+  const res = await send(`${API}/graphql`, {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables: { login } }),
@@ -1023,7 +1030,7 @@ async function calendarFromGraphQL(login) {
   return weeks.flatMap((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount })));
 }
 async function calendarFromProfile(login) {
-  const res = await fetch(`https://github.com/users/${login}/contributions`, { headers: { "User-Agent": "DevGarden" }, cache: "no-store" });
+  const res = await send(`https://github.com/users/${login}/contributions`, { headers: { "User-Agent": "DevGarden" }, cache: "no-store" });
   if (!res.ok) throw new GitHubError("contributions page", res.status);
   return parseContributionsHTML(await res.text());
 }
@@ -1043,7 +1050,7 @@ async function commitsFromGraphQL(login, createdAt) {
   const parts = [];
   for (let y = first; y <= now; y++)
     parts.push(`y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") { totalCommitContributions }`);
-  const res = await fetch(`${API}/graphql`, {
+  const res = await send(`${API}/graphql`, {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
     body: JSON.stringify({ query: `query($login:String!){user(login:$login){${parts.join(" ")}}}`, variables: { login } }),
@@ -2689,7 +2696,8 @@ function repoTreeStage(r) {
   const met = checks.filter(([ok]) => ok);
   return {
     stage: 1 + met.length,
-    reasons: [`Planted when you created ${r.name} (${r.createdAt.slice(0, 10)}).`, ...met.map(([, why]) => `Grew because it ${why}.`)]
+    reasons: [`Planted when you created ${r.name} (${r.createdAt.slice(0, 10)}).`, ...met.map(([, why]) => `Grew because it ${why}.`)],
+    unmet: checks.filter(([ok]) => !ok).map(([, why]) => why)
   };
 }
 var sectionScore = (r) => r.stars * 10 + (r.releases ?? 0) * 5 + Math.log2(1 + r.sizeKb) + Date.parse(r.pushedAt) / 864e5 / 3650;
@@ -2883,7 +2891,8 @@ function buildRecord(username, activity, prev) {
   const seen = new Set(prev?.milestones.map((m) => m.id));
   const fresh = prev && p0 ? diffMilestones(p0.objects, progression, p0.level, date).filter((m) => !seen.has(m.id)) : prev ? [] : [{ id: "planted", date, text: `Garden planted at Stage ${progression.stage} \u2014 ${progression.stageName}` }];
   const snapshots = (prev?.snapshots ?? []).filter((s) => s.date !== date);
-  snapshots.push({ date, xp: progression.xp, level: progression.level, stage: progression.stage });
+  const scope = [METRICS_VERSION, activity.coverage.calendar, activity.totals.commitsScope ?? "none", activity.coverage.authenticated ? "token" : "anon", ...progression.breakdown.filter((b) => !b.available).map((b) => `-${b.metric}`)].join("|");
+  snapshots.push({ date, xp: progression.xp, level: progression.level, stage: progression.stage, scope });
   return {
     username: u,
     createdAt: prev?.createdAt ?? now,
@@ -2894,18 +2903,23 @@ function buildRecord(username, activity, prev) {
     snapshots: snapshots.slice(-400)
   };
 }
+function sameGarden(a, b) {
+  const key = ({ progression: { mood, ...growth }, milestones, snapshots }) => JSON.stringify([growth, mood?.kind, milestones, { ...snapshots.at(-1), date: "" }]);
+  return key(a) === key(b);
+}
 
 // src/lib/readme.ts
 var START = "<!-- devgarden:start -->";
 var END = "<!-- devgarden:end -->";
 function updateReadme(text, block) {
-  const lines = text.split(/\r?\n/);
+  const at = (marker) => {
+    const found = [...text.matchAll(new RegExp(`^[^\\S\\n]*${marker}[^\\S\\n]*$`, "gm"))];
+    return found.length === 1 ? { start: found[0].index, end: found[0].index + found[0][0].length } : null;
+  };
+  const s = at(START), e = at(END);
+  if (!s || !e || e.start < s.start) throw new Error(`README must contain ${START} and then ${END}, each exactly once on its own line`);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const s = lines.flatMap((l, i) => l.trim() === START ? [i] : []);
-  const e = lines.flatMap((l, i) => l.trim() === END ? [i] : []);
-  if (s.length !== 1 || e.length !== 1 || e[0] < s[0])
-    throw new Error(`README must contain ${START} and then ${END}, each exactly once on its own line`);
-  return [...lines.slice(0, s[0] + 1), ...block.split("\n"), ...lines.slice(e[0])].join(eol);
+  return text.slice(0, text.indexOf("\n", s.end) + 1) + block.split("\n").join(eol) + eol + text.slice(e.start);
 }
 
 // src/cli/devgarden.ts
@@ -2954,7 +2968,7 @@ async function main() {
     writeFile(path2.join(out, "garden.gif"), gardenGIF(rec, { ...opts, frames: Number(o.frames ?? 30) })),
     writeFile(path2.join(out, "garden.png"), gardenPNG(rec, opts)),
     writeFile(path2.join(out, "garden.svg"), gardenSVG(rec, opts)),
-    writeFile(statePath, JSON.stringify(rec))
+    ...prev && sameGarden(prev, rec) ? [] : [writeFile(statePath, JSON.stringify(rec))]
   ]);
   const p = rec.progression;
   const line = [

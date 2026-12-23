@@ -14,18 +14,25 @@ export interface GardenRecord {
   progression: Progression;
   milestones: Milestone[];
   /** One snapshot per UTC day (idempotent upsert by date). */
-  snapshots: { date: string; xp: number; level: number; stage: number }[];
+  snapshots: { date: string; xp: number; level: number; stage: number; /** How it was measured. Only equal, defined scopes are comparable. */ scope?: string }[];
 }
 
 const DIR = path.join(process.cwd(), ".data", "gardens");
 const memory = new Map<string, GardenRecord>();
+
+/** Newest 500 gardens. Older ones are read back from disk, or rebuilt from GitHub on a read-only host. */
+function remember(rec: GardenRecord) {
+  memory.delete(rec.username);
+  memory.set(rec.username, rec);
+  if (memory.size > 500) memory.delete(memory.keys().next().value!);
+}
 
 export async function getGarden(username: string): Promise<GardenRecord | null> {
   const u = username.toLowerCase();
   if (memory.has(u)) return memory.get(u)!;
   try {
     const rec = JSON.parse(await readFile(path.join(DIR, `${u}.json`), "utf8")) as GardenRecord;
-    memory.set(u, rec);
+    remember(rec);
     return rec;
   } catch {
     return null;
@@ -33,7 +40,7 @@ export async function getGarden(username: string): Promise<GardenRecord | null> 
 }
 
 export async function saveGarden(rec: GardenRecord): Promise<void> {
-  memory.set(rec.username, rec);
+  remember(rec);
   try {
     await mkdir(DIR, { recursive: true });
     await writeFile(path.join(DIR, `${rec.username}.json`), JSON.stringify(rec));

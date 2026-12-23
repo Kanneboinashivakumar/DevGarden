@@ -39,6 +39,8 @@ CI runs all of these on every pull request.
 | Change where things are placed | `src/lib/garden.ts` |
 | Add a biome or theme | `src/lib/biomes.ts` |
 | Change how GitHub data is read | `src/lib/github.ts` |
+| Change facts, comparisons or drafts | `src/lib/insights/evidence.ts`. All arithmetic for insights lives here. |
+| Change what a local model may do or say | `src/lib/insights/generate.ts` and `validate.ts`. Run `npm run eval -- <model>` and update `docs/EVALUATION.md`. |
 | Change the website UI | `src/components/*`, `src/app/*` |
 
 ## The rules of the garden
@@ -46,9 +48,10 @@ CI runs all of these on every pull request.
 1. **Never invent metrics.** If GitHub can't tell us something, show it as unavailable.
 2. **Never punish inactivity.** Gardens only grow or rest.
 3. **Every object explains itself.** Its inspector panel must say which activity grew it.
-4. **No random progression.** Placement may be seeded, but growth comes only from activity.
-5. **Respect `prefers-reduced-motion`**, and keep the canvas accessible through the Stats panel.
-6. **Never commit secrets.** Use `.env.local`, which git ignores.
+4. **Models never count, link or publish.** Code does. The model picks groups and copies phrases. It never writes sentences.
+5. **No random progression.** Placement may be seeded, but growth comes only from activity.
+6. **Respect `prefers-reduced-motion`**, and keep the canvas accessible through the Stats panel.
+7. **Never commit secrets.** Use `.env.local`, which git ignores.
 
 ## Style
 

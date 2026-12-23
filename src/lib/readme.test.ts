@@ -12,3 +12,10 @@ test("refuses missing or duplicated markers", () => {
   assert.throws(() => updateReadme(`${START}\n${END}\n${START}\n${END}`, "x"));
   assert.throws(() => updateReadme(`${END}\n${START}`, "x"));
 });
+
+test("everything outside the markers is kept, even with mixed line endings and no final newline", () => {
+  const out = updateReadme(`a\r\nb\n  ${START}  \nold\n${END}\r\nc\n\nd`, "new");
+  assert.ok(out.startsWith(`a\r\nb\n  ${START}  \nnew`));
+  assert.ok(out.endsWith(`${END}\r\nc\n\nd`));
+  assert.equal(updateReadme(out, "new"), out, "running twice changes nothing");
+});

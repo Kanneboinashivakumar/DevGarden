@@ -52,7 +52,9 @@ export function buildRecord(username: string, activity: GitHubActivity, prev: Ga
     : prev ? [] : [{ id: "planted", date, text: `Garden planted at Stage ${progression.stage} — ${progression.stageName}` }];
 
   const snapshots = (prev?.snapshots ?? []).filter((s) => s.date !== date);
-  snapshots.push({ date, xp: progression.xp, level: progression.level, stage: progression.stage });
+  // Level never drops, but XP depends on what could be read. Record how it was measured so different collections are never compared.
+  const scope = [METRICS_VERSION, activity.coverage.calendar, activity.totals.commitsScope ?? "none", activity.coverage.authenticated ? "token" : "anon", ...progression.breakdown.filter((b) => !b.available).map((b) => `-${b.metric}`)].join("|");
+  snapshots.push({ date, xp: progression.xp, level: progression.level, stage: progression.stage, scope });
 
   return {
     username: u,
@@ -63,4 +65,14 @@ export function buildRecord(username: string, activity: GitHubActivity, prev: Ga
     milestones: [...fresh, ...(prev?.milestones ?? [])].slice(0, 60),
     snapshots: snapshots.slice(-400),
   };
+}
+
+/**
+ * Is this the same garden as last time? Compares growth, milestones and mood, not sync times, raw activity or a snapshot
+ * that only has a new date. The Action then keeps the old file, so quiet days add no commit.
+ */
+export function sameGarden(a: GardenRecord, b: GardenRecord): boolean {
+  const key = ({ progression: { mood, ...growth }, milestones, snapshots }: GardenRecord) =>
+    JSON.stringify([growth, mood?.kind, milestones, { ...snapshots.at(-1), date: "" }]);
+  return key(a) === key(b);
 }

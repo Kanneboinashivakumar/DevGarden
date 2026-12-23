@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Explore activity:** dated public records, period comparison, recorded timeline, next targets and editable drafts. Works without AI.
+- **Optional local AI** through Ollama, off by default: themes for a period and questions in plain language. Code does all counting, linking and wording. The model only groups records, copies phrases from titles and picks a lookup.
+- **Safer example workflow:** drawing has read-only access, and a separate job checks and commits. Actions are pinned to commit SHAs. Existing workflows keep working.
+- Days without a visible change no longer create a commit.
+- Snapshots in `garden.json` now record how they were measured (`scope`). Older files still load.
+- README updates now keep every byte outside the markers, including mixed line endings.
+- Requests to GitHub have a 15-second deadline, and a failed connection falls back to the saved garden.
+- Made-up visitor addresses can no longer reset the overall rate limits, and the in-memory garden cache is bounded.
+- On phones, long usernames and status messages no longer cover the garden controls.
+- Growth rules, XP and placement are unchanged.
+
 ## 1.0.0
 
 - Interactive isometric garden website: six stages, 15 object kinds with six growth stages each, language biomes, themes, day/night, name tags, and an inspector that explains why each object grew.
