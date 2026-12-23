@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 (2026-12-23)
 
 - Updated Next.js to 16.5.3, TypeScript to 7.1 and the GitHub Actions used by CI, the Action and the example workflow.
+- The Action never caches or reads npm files in the repository it runs in.
+- Setup instructions now add the README markers before the workflow. The workflow starts as soon as it is committed, so the first run failed without them.
+- The README now separates the animated profile garden from the interactive web app, and lists which features need the optional local AI.
+- Growth rules, XP and placement are unchanged.
 
 ## 1.1.0 (2026-12-23)
 

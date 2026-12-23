@@ -5,7 +5,7 @@
 ### Your GitHub activity grows a living pixel-art garden.
 
 Every commit, repository, merged pull request and release grows something real in your garden.<br/>
-Click any tree, flower or lantern and it tells you exactly **why** it grew.
+Put it on your profile as an animated image, or open the web app and click any tree to see **why** it grew.
 
 [![CI](https://github.com/Kanneboinashivakumar/DevGarden/actions/workflows/ci.yml/badge.svg)](https://github.com/Kanneboinashivakumar/DevGarden/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3ddc84.svg)](LICENSE)
@@ -30,6 +30,20 @@ You type a GitHub username, and DevGarden reads that account's **public** activi
 - A **long-time open-source contributor** gets a paradise of cherry trees, waterfalls, lanterns and bridges.
 
 Nothing in the garden is random decoration. Every object comes from real activity, and every object can explain itself.
+
+### Two ways to enjoy it
+
+| | 🖼️ On your GitHub profile | 🌐 In the web app |
+|---|---|---|
+| **What you get** | An animated image of your garden in your README | Your garden as a place to explore |
+| **What you can do** | Watch it move. GitHub shows it as an image, so it can't be clicked or zoomed. | Move, zoom, click anything to see why it grew, change themes, and use [Explore activity](#-explore-activity) |
+| **How it updates** | A GitHub Action checks every night and updates it when your garden changes | When you open or refresh it |
+| **Setup** | [Two lines and one file](#-add-it-to-your-github-profile-free) | [Run it on your computer](#-run-it-yourself) or host it yourself |
+| **AI** | Never used | Optional, off by default |
+
+Most people only need the first one. Both are free and draw the same garden.
+
+**The web app:**
 
 <table>
 <tr>
@@ -80,13 +94,13 @@ Themes only restyle your garden. They never change what you've earned.
 
 <img align="right" src="docs/night.gif" width="320" alt="The garden at night: lanterns glow and fireflies drift" />
 
-**Day and night follow your clock.** In the default 🕒 **Auto** mode the sky follows your local time:
+**Day and night follow your clock in the web app.** In the default 🕒 **Auto** mode the sky follows your local time:
 
 - dawn brightens it from 05:30 to 07:00
 - dusk darkens it from 18:00 to 19:30
 - at night, lanterns glow and fireflies come out
 
-Click the sky button to cycle **Auto → Day → Night**.
+Click the sky button to cycle **Auto → Day → Night**. On your profile, the image shows day, or night if you set `night: true`.
 
 **It's always alive.** Grass and leaves sway, water flows, fish swim, butterflies fly, lanterns flicker and clouds drift.
 
@@ -124,38 +138,41 @@ All growth rules live in one readable file: [`src/lib/progression.ts`](src/lib/p
 
 ## 🔎 Explore activity
 
-Choose **Explore activity** in any garden, or on any tree, to see what changed in a period and open the public records behind it.
+**Part of the web app.** Choose **Explore activity** in any garden, or on any tree, to see what changed in a period and open the public records behind it.
 
 <img src="docs/activity.jpg" width="720" alt="The Explore activity panel: records grouped under Accessibility and Parser, with phrases from the titles, counts and links to the evidence" />
 
 <sub>Sample data, with the optional local model on.</sub>
 
-- **Journal:** counts for the period, compared with the one before
-- **Ask:** questions such as "Which projects did those merges belong to?"
-- **Timeline:** growth DevGarden actually recorded, never reconstructed
-- **Planner:** the closest next targets from the growth rules
-- **Export:** an editable update, profile line or resume bullets
+| Feature | Needs local AI? |
+|---|---|
+| **Journal:** counts for the period, compared with the one before, with links | No |
+| **Timeline:** growth DevGarden actually recorded, never reconstructed | No |
+| **Planner:** the closest next targets from the growth rules | No |
+| **Export:** an editable update, profile line or resume bullets | No |
+| **Themes** in the Journal and Timeline: related work grouped together | **Yes** |
+| **Ask:** typed questions such as "Which projects did those merges belong to?" | **Yes** |
 
-Everything is counted by code and works **with no AI**. If you like, a local model on your own computer can group records into themes and understand typed questions. It is off by default and needs no account or key. The model picks groups and copies phrases from titles; code writes every sentence, number and link. Setup, hardware needs and limits are in [docs/AI.md](docs/AI.md), and measured results are in [docs/EVALUATION.md](docs/EVALUATION.md).
+Local AI is a model running on the same computer as the web app. It is off by default and needs no account or key. The model picks groups and copies phrases from titles; code writes every sentence, number and link. Setup, hardware needs and limits are in [docs/AI.md](docs/AI.md), and measured results are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## 🚀 Add it to your GitHub profile (free)
 
 DevGarden runs as a **GitHub Action** in your own profile repository. It uses the free built-in token, so you need no server, no API key and no payment.
 
-**1.** In your profile repository (the one named after you, such as `octocat/octocat`), create `.github/workflows/devgarden.yml` and paste in [`examples/profile-workflow.yml`](examples/profile-workflow.yml).
-
-It has two jobs. One draws the garden and can only read your repository. The other checks the result and commits it, and never runs DevGarden's code.
-
-**2.** Add these two lines to your profile `README.md` where you want the garden:
+**1. Add the markers first.** In your profile repository (the public one named after you, such as `octocat/octocat`), add these two lines to `README.md` where you want the garden, and commit:
 
 ```markdown
 <!-- devgarden:start -->
 <!-- devgarden:end -->
 ```
 
-**3.** Open the **Actions** tab, choose **DevGarden**, and click **Run workflow**.
+**2. Then add the workflow.** Create `.github/workflows/devgarden.yml`, paste in [`examples/profile-workflow.yml`](examples/profile-workflow.yml), and commit. This starts the first run, which stops with an error if the markers aren't there yet.
 
-Your animated garden then appears on your profile and grows every night. Its memory is kept in `devgarden/garden.json` inside your own repository. All options are in [docs/getting-started.md](docs/getting-started.md).
+It has two jobs. One draws the garden and can only read your repository. The other checks the result and commits it, and never runs DevGarden's code.
+
+**3. Wait a minute or two.** You can follow the run in the **Actions** tab. To start one yourself, choose **DevGarden** and click **Run workflow**.
+
+Your animated garden then appears on your profile. It is checked every night and updated when it changes. Its memory is kept in `devgarden/garden.json` inside your own repository. All options are in [docs/getting-started.md](docs/getting-started.md).
 
 ## 💻 Run it yourself
 

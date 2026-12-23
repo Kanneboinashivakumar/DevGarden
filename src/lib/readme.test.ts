@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { END, START, updateReadme } from "./readme";
 
@@ -18,4 +19,11 @@ test("everything outside the markers is kept, even with mixed line endings and n
   assert.ok(out.startsWith(`a\r\nb\n  ${START}  \nnew`));
   assert.ok(out.endsWith(`${END}\r\nc\n\nd`));
   assert.equal(updateReadme(out, "new"), out, "running twice changes nothing");
+});
+
+test("the package, lockfile and newest changelog entry agree on the version", () => {
+  const read = (f: string) => readFileSync(f, "utf8");
+  const { version } = JSON.parse(read("package.json"));
+  const lock = JSON.parse(read("package-lock.json"));
+  assert.deepEqual([lock.version, lock.packages[""].version, read("CHANGELOG.md").match(/^## (\d+\.\d+\.\d+)/m)?.[1]], [version, version, version]);
 });

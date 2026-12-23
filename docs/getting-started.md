@@ -6,15 +6,17 @@ There are three ways to use DevGarden. Each one works on its own.
 
 GitHub shows the README of the repository named after you (for example `octocat/octocat`) on your profile page.
 
-1. Copy [`examples/profile-workflow.yml`](../examples/profile-workflow.yml) into that repository as `.github/workflows/devgarden.yml`. It uses `Kanneboinashivakumar/DevGarden@v1`.
-2. Add the markers to its `README.md` where the garden should appear:
+1. Add the markers to that repository's `README.md` where the garden should appear, and commit:
 
    ```markdown
    <!-- devgarden:start -->
    <!-- devgarden:end -->
    ```
 
-3. Open the **Actions** tab, pick **DevGarden** and click **Run workflow**. Your garden then appears without waiting until midnight.
+2. Copy [`examples/profile-workflow.yml`](../examples/profile-workflow.yml) into it as `.github/workflows/devgarden.yml`, and commit. It uses `Kanneboinashivakumar/DevGarden@v1`. Committing it starts the first run, so the markers need to be there first.
+3. Follow the run in the **Actions** tab. To start one yourself, pick **DevGarden** and click **Run workflow**.
+
+The garden on your profile is an animated image. To click objects and explore activity, use [the website](#3-the-website).
 
 The workflow runs every night just after midnight UTC. It reads your public activity with the workflow's built-in token, which costs nothing and needs no secrets. It writes `devgarden/garden.gif`, `garden.png`, `garden.svg` and `garden.json`, then a second job checks those files and commits them if anything changed.
 
