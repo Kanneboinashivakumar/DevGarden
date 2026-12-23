@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Updated Next.js to 16.5.3, TypeScript to 7.1 and the GitHub Actions used by CI, the Action and the example workflow.
+
 ## 1.1.0 (2026-12-23)
 
 - **Explore activity:** dated public records, period comparison, recorded timeline, next targets and editable drafts. Works without AI.
